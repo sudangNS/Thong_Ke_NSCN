@@ -13,6 +13,7 @@
 'use strict';
 
 const REPORT_GROUPS = ['Sơ chế', 'Tinh chế', 'Lắp ráp', 'Dầu', 'Đóng gói'];
+const TRANSFER_PREFIX = 'CHUYỂN ';
 const TEAM_LABEL = { 'Đóng gói': 'Bao bì' };
 const teamName = (g) => TEAM_LABEL[g] || g;
 
@@ -52,19 +53,27 @@ function linkParts() {
       if (p.parent) p.parent.children.push(p);
       p.ratio = p.parent ? p.qtyPer / (p.parent.qtyPer || 1) : 0;
       let start = 0;
-      // Bước "ra tổ" = công đoạn CUỐI CÙNG của tổ trong quy trình (MO Routing, theo step_no) của chi tiết/cụm/SP này.
-      // Tổ của công đoạn lấy theo Works List → To (xem stepGroup trong app.js). Nếu quy trình quay lại cùng tổ
-      // thì chỉ tính lần cuối, tránh đếm 2 lần.
-      const lastIdx = new Map();
-      p.steps.forEach((s, i) => lastIdx.set(s.group, i));
       p.steps.forEach((s, i) => {
         s.idx = i;
         if (i > 0 && p.steps[i - 1].group !== s.group) start = i;
-        s.exit = lastIdx.get(s.group) === i;
         const a = segPos.get(s.stage) || [0, 0];
         a[0] += i - start; a[1]++;
         segPos.set(s.stage, a);
       });
+    }
+    // Bước tính sản lượng cho tổ (s.count) = công đoạn CUỐI CÙNG của tổ trên TOÀN BỘ quy trình phía sau
+    // (chi tiết → cụm → SP). Tổ còn công đoạn phía sau (cùng chi tiết, hoặc trên cụm/SP cha) thì bước này
+    // chỉ là bàn giao trung gian, chưa tính. VD Dầu: Cán dầu (CT) → Lắp ráp → Nhúng dầu (cụm) ⇒ chỉ tính Nhúng dầu;
+    // Lắp ráp: Lắp ráp/Nguội (cụm) → Ráp thành phẩm (SP) ⇒ chỉ tính Ráp thành phẩm.
+    // Mỗi món gỗ được tính cho mỗi tổ đúng 1 lần → m³ không bị cộng trùng. Giống App_ThongKeNS (api/_lib/flow.js).
+    for (const p of det.parts) {
+      const later = new Set(); // tổ có công đoạn ở cụm/SP cha trở lên
+      for (let a = p.parent; a; a = a.parent) a.steps.forEach((s) => s.group && later.add(s.group));
+      for (let i = p.steps.length - 1; i >= 0; i--) {
+        const s = p.steps[i];
+        s.count = !!s.group && !later.has(s.group);
+        later.add(s.group);
+      }
     }
     for (const p of det.parts) { p.m3f = partM3(p, 'f'); p.m3r = partM3(p, 'r'); }
     const sum = det.parts.find((p) => p.kind === 'SP');
@@ -110,7 +119,9 @@ function runProduction(d) {
     const day = parseDay(l.work_date) || parseDay(l.created_at);
     const qty = num(l.qty), ng = num(l.qty_ng); // qty = hàng đạt, qty_ng = hàng hỏng (cột mới, có thể chưa có)
     if (!st || !day || (!qty && !ng)) { bad.push({ row: i + 2, id, day, qty, why: !st ? 'Mã phiếu không có trong MO Routing' : !day ? 'Thiếu/sai ngày' : 'Số lượng đạt và NG đều = 0' }); return; }
-    logs.push({ st, day, qty, ng, t: parseStamp(l.created_at), i });
+    // Dòng CHUYỂN LSX (App_ThongKeNS ghi cặp −/+ giữa 2 LSX): vẫn cập nhật số đã làm, nhưng không tính sản lượng ngày
+    const transfer = String(l.note || '').trim().startsWith(TRANSFER_PREFIX);
+    logs.push({ st, day, qty, ng, transfer, t: parseStamp(l.created_at), i });
   });
   logs.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i);
 
@@ -126,7 +137,7 @@ function runProduction(d) {
     const p = lg.st.part;
     p.R[lg.st.idx] += lg.qty;
     const c = cell(lg.day, lg.st.id);
-    c.r += lg.qty; c.ng += lg.ng; c.n++;
+    if (!lg.transfer) { c.r += lg.qty; c.ng += lg.ng; c.n++; }
     recompute(p, p.floor, (st, delta) => { cell(lg.day, st.id).e += delta; });
   }
 

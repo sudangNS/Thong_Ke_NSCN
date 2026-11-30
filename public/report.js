@@ -82,7 +82,7 @@ function summarize(rows) {
     let G = groups.get(st.group);
     if (!G) groups.set(st.group, (G = { out: blank(), all: blank(), stages: new Map() }));
     addTo(G.all, st, e, r, k); G.all.ng += ng;
-    if (st.exit) addTo(G.out, st, r); // sản lượng tổ = số THỰC BÁO xong ở công đoạn cuối của tổ (không cộng phần suy ra)
+    if (st.count) addTo(G.out, st, r); // sản lượng tổ = số THỰC BÁO xong ở công đoạn cuối của tổ (không cộng phần suy ra)
     let s = G.stages.get(st.stage);
     if (!s) G.stages.set(st.stage, (s = blank()));
     addTo(s, st, e, r, k); s.ng += ng;
@@ -104,7 +104,7 @@ function daysWith(rows, pred) {
   for (const r of rows) if (r.r > 1e-9 && pred(r.st)) s.add(r.day);
   return s.size;
 }
-const outOf = (g) => (st) => st.group === g && st.exit;
+const outOf = (g) => (st) => st.group === g && st.count;
 const multiDay = () => { const [f, t] = rpRange(); return f !== t; };
 // Ô "TB/ngày": tổng ÷ số ngày có số liệu
 function avgKpi(label, total, n, f, unit) {
@@ -287,7 +287,7 @@ function renderOverview() {
 
 function note() {
   return `<details class="rp-note"><summary>Cách tính sản lượng</summary><ul>
-    <li><b>Sản lượng tổ</b> = số chi tiết / cụm / SP <b>ra khỏi tổ</b>, lấy tại <b>công đoạn cuối cùng của tổ</b> trong quy trình công đoạn (MO Routing) của từng chi tiết. Tổ của công đoạn tra theo tab <b>Works List</b> (team_id) → <b>To</b>; VD Sơ chế ra tổ ở Bào 4 mặt, Tinh chế ở công đoạn cuối trước khi giao Lắp ráp/Dầu. Chỉ tính số <b>tổ thực báo hoàn thành</b> ở công đoạn cuối đó (Pallet Log), <b>không</b> cộng phần suy ra từ tổ sau. Danh sách công đoạn trong thẻ là số tổ đã báo ở từng công đoạn.</li>
+    <li><b>Sản lượng tổ</b> = số chi tiết / cụm / SP <b>ra khỏi tổ</b>, lấy tại <b>công đoạn cuối cùng của tổ</b> trong toàn bộ quy trình (MO Routing) phía sau của từng chi tiết – <b>kể cả công đoạn trên cụm / SP cha</b>: tổ còn công đoạn ở cụm/SP thì công đoạn ở chi tiết chưa tính, để mỗi món gỗ chỉ tính cho tổ 1 lần. VD Dầu chỉ tính Nhúng dầu (cụm), không tính Cán dầu (chi tiết); Lắp ráp chỉ tính Ráp thành phẩm, không tính Lắp ráp cụm. Tổ của công đoạn theo nhóm công đoạn (stage_group) và phân công lại trong tab <b>Works List</b>; VD Sơ chế ra tổ ở Bào 4 mặt, Tinh chế ở công đoạn cuối trước khi giao Lắp ráp/Dầu. Dòng <b>CHUYỂN LSX</b> không tính sản lượng. Chỉ tính số <b>tổ thực báo hoàn thành</b> ở công đoạn cuối đó (Pallet Log), <b>không</b> cộng phần suy ra từ tổ sau. Danh sách công đoạn trong thẻ là số tổ đã báo ở từng công đoạn.</li>
     <li><b>Tổng xưởng</b> = thành phẩm xong <b>Đóng gói</b>.</li>
     <li><b>Trung bình / ngày</b> (khi xem tuần, tháng, tuỳ chỉnh) = tổng sản lượng kỳ ÷ <b>số ngày có số liệu</b> của tổ/xưởng đó (ngày không ghi nhận không tính). Ví dụ kỳ 10–20 chỉ có 5 ngày có số liệu → chia 5.</li>
     <li><b>Bỏ qua công đoạn</b> (chỉ dùng cho cột "Suy ra", hàng tồn và đồng bộ – <b>không</b> dùng cho sản lượng tổ): công đoạn sau đã có số thì công đoạn trước được tính hoàn thành bằng số đó. Cụm đã ráp → chi tiết của cụm tính đã xong; SP đã ráp → cụm và chi tiết rời tính đã xong.</li>
@@ -354,11 +354,11 @@ function detTable(rows, g) {
     const det = st.part.det;
     let D = dets.get(det.id);
     if (!D) dets.set(det.id, (D = { det, out: blank(), parts: new Map(), stages: new Set() }));
-    if (st.exit) addTo(D.out, st, r);
+    if (st.count) addTo(D.out, st, r);
     let Pp = D.parts.get(st.part.ref);
     if (!Pp) D.parts.set(st.part.ref, (Pp = { p: st.part, st: new Map(), m3: 0 }));
     Pp.st.set(st.stage, (Pp.st.get(st.stage) || 0) + e);
-    if (st.exit) Pp.m3 += r * m3Of(st.part);
+    if (st.count) Pp.m3 += r * m3Of(st.part);
     D.stages.add(st.stage);
   }
   if (!dets.size) return '<p class="muted">Chưa có ghi nhận trong kỳ.</p>';
@@ -392,7 +392,7 @@ function renderXuong() {
     const det = st.part.det;
     let D = dets.get(det.id);
     if (!D) dets.set(det.id, (D = { det, g: new Map(), x: blank() }));
-    if (st.exit) D.g.set(st.group, (D.g.get(st.group) || 0) + r * m3Of(st.part));
+    if (st.count) D.g.set(st.group, (D.g.get(st.group) || 0) + r * m3Of(st.part));
     if (isFinal(st)) addTo(D.x, st, r);
   }
   const list = [...dets.values()].sort((a, b) => a.det.mo.no.localeCompare(b.det.mo.no, 'vi', { numeric: true }) || num(a.det.stt) - num(b.det.stt));

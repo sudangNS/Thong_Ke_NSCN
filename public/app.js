@@ -211,6 +211,7 @@ function build(d) {
   // Tổ theo dữ liệu gốc: Works List (work_name → team_id) + To (team_id → team_name)
   S.workTeam = new Map((d.works_list || []).map((w) => [String(w.work_name || '').trim(), String(w.team_id || '').trim()]));
   S.teams = new Map((d.to || []).map((t) => [String(t.team_id || '').trim(), String(t.team_name || '').trim()]));
+  buildGroupMap(d.works_list || []);
   for (const p of parts.values()) {
     p.steps.sort((a, b) => a.no - b.no);
     for (const s of p.steps) s.group = stepGroup(s.stage, s.group);
@@ -234,18 +235,46 @@ function build(d) {
   S.steps = steps;
 }
 
-/* Tổ của 1 công đoạn theo dữ liệu gốc: Works List (work_name → team_id) → To (team_name),
- * quy về tên nhóm chuẩn trong GROUP_ORDER (VD "Tổ Dầu màu" → "Dầu").
- * Ưu tiên hơn MO Routing.stage_group vì cột này có thể chưa cập nhật khi đổi tổ
- * (VD Bào 4 mặt đã chuyển từ Tinh chế sang Sơ chế). Không tra được → giữ stage_group. */
-function stepGroup(stage, fallback) {
-  const team = S.teams.get(S.workTeam.get(String(stage || '').trim()) || '');
-  if (team) {
-    const n = norm(team);
-    const g = GROUP_ORDER.find((x) => n.includes(norm(x)));
-    if (g) return g;
+/* Tổ của 1 công đoạn – cùng quy tắc với App_ThongKeNS (api/_lib/data.js → teamCoder):
+ *  1. Theo MO Routing.stage_group (Sơ chế, Tinh chế, Lắp ráp, Dầu/Dầu màu/Sơn, Đóng gói/Bao bì).
+ *  2. Phân công lại trong Works List: dòng có team_id khác nhóm gốc của work_id
+ *     (VD "TC01 Bào 4 mặt" đặt team_id = T-SC) → công đoạn cùng tên thuộc nhóm gốc đó chuyển sang tổ mới.
+ *     Chỉ áp cho đúng nhóm gốc, để công đoạn trùng tên ở nhóm khác không bị kéo theo
+ *     (VD "Chà nhám" của Dầu trong quy trình Nhúng vẫn thuộc Dầu, không phải "Chà nhám" TC14 của Tinh chế).
+ *  3. stage_group không nhận ra → tra Works List theo tên công đoạn (dòng đầu tiên). Không tra được → giữ stage_group. */
+const CODE_GROUP = { SC: 'Sơ chế', TC: 'Tinh chế', LR: 'Lắp ráp', DM: 'Dầu', DG: 'Đóng gói' };
+const GROUP_ALIAS = {
+  'so che': 'Sơ chế', 'tinh che': 'Tinh chế', 'lap rap': 'Lắp ráp',
+  'dau': 'Dầu', 'dau mau': 'Dầu', 'son': 'Dầu', 'dong goi': 'Đóng gói', 'bao bi': 'Đóng gói',
+};
+const nkey = (s) => norm(s).trim().replace(/\s+/g, ' ');
+// team_id (T-SC…) → nhóm chuẩn; mã lạ → tra tên tổ trong tab To
+function teamGroup(teamId) {
+  const id = String(teamId || '').trim();
+  const g = CODE_GROUP[id.replace(/^T-/i, '').toUpperCase()];
+  if (g) return g;
+  const n = nkey(S.teams.get(id) || '');
+  if (!n) return '';
+  if (n.includes('bao bi')) return 'Đóng gói';
+  return GROUP_ORDER.find((x) => n.includes(norm(x))) || '';
+}
+function buildGroupMap(works) {
+  S.nameGroup = new Map();  // tên công đoạn → nhóm (Works List)
+  S.movedGroup = new Map(); // "nhóm gốc|tên" → nhóm mới
+  for (const w of works) {
+    const g = teamGroup(w.team_id);
+    const name = nkey(w.work_name);
+    if (!g || !name) continue;
+    if (!S.nameGroup.has(name)) S.nameGroup.set(name, g);
+    const origin = CODE_GROUP[(/^([A-Z]{2,3})\d/i.exec(String(w.work_id || '').trim())?.[1] || '').toUpperCase()];
+    if (origin && origin !== g) S.movedGroup.set(`${origin}|${name}`, g);
   }
-  return fallback;
+}
+function stepGroup(stage, fallback) {
+  const name = nkey(stage);
+  const g = GROUP_ALIAS[nkey(fallback)];
+  if (g) return S.movedGroup.get(`${g}|${name}`) || g;
+  return S.nameGroup.get(name) || fallback;
 }
 
 /* Phiếu pallet theo TỔ: 1 chi tiết/cụm/SP mang 1 phiếu suốt các công đoạn liên tiếp cùng tổ.
