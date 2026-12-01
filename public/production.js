@@ -118,10 +118,10 @@ function runProduction(d) {
     const st = S.steps.get(id);
     const day = parseDay(l.work_date) || parseDay(l.created_at);
     const qty = num(l.qty), ng = num(l.qty_ng); // qty = hàng đạt, qty_ng = hàng hỏng (cột mới, có thể chưa có)
-    if (!st || !day || (!qty && !ng)) { bad.push({ row: i + 2, id, day, qty, why: !st ? 'Mã phiếu không có trong MO Routing' : !day ? 'Thiếu/sai ngày' : 'Số lượng đạt và NG đều = 0' }); return; }
+    if (!st || !day || (!qty && !ng)) { bad.push({ row: i + 2, id, day, qty, ng, l, why: !st ? 'Mã phiếu không có trong MO Routing' : !day ? 'Thiếu/sai ngày' : 'Số lượng đạt và NG đều = 0' }); return; }
     // Dòng CHUYỂN LSX (App_ThongKeNS ghi cặp −/+ giữa 2 LSX): vẫn cập nhật số đã làm, nhưng không tính sản lượng ngày
     const transfer = String(l.note || '').trim().startsWith(TRANSFER_PREFIX);
-    logs.push({ st, day, qty, ng, transfer, t: parseStamp(l.created_at), i });
+    logs.push({ st, day, qty, ng, transfer, t: parseStamp(l.created_at), i, l });
   });
   logs.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i);
 
@@ -158,7 +158,7 @@ function runProduction(d) {
     if (!a) tl.set(id, (a = []));
     a.push([d, v.e]);
   }
-  Object.assign(P, { daily, tl, wipCache: new Map(), nLogs: logs.length, bad, minDay: days[0] || '', maxDay: days[days.length - 1] || '', version: P.version + 1 });
+  Object.assign(P, { daily, tl, wipCache: new Map(), nLogs: logs.length, logs, bad, minDay: days[0] || '', maxDay: days[days.length - 1] || '', version: P.version + 1 });
 }
 
 /* ---------- Hàng tồn trên chuyền (WIP) ----------

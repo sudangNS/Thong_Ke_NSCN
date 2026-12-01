@@ -469,6 +469,7 @@ function initReport() {
   $('#rp-from').addEventListener('change', (e) => { if (e.target.value) { RP.from = e.target.value; renderReport(); } });
   $('#rp-to').addEventListener('change', (e) => { if (e.target.value) { RP.to = e.target.value; renderReport(); } });
   $('#rp-m3').addEventListener('change', (e) => { RP.m3 = e.target.value; renderReport(); });
+  $('#rp-xlsx').addEventListener('click', () => exportExcel());
   $('#report').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]');
     if (go) { location.hash = `#/san-luong/${encodeURIComponent(go.dataset.go)}`; return; }

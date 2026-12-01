@@ -15,6 +15,7 @@ public/                 web tĩnh (không cần build)
   app.js                tải dữ liệu, menu tab/phân quyền, tab Phiếu sản xuất
   production.js         suy diễn công đoạn bị bỏ qua, sản lượng theo ngày, đồng bộ chi tiết
   report.js             tab Báo cáo sản lượng
+  export.js             xuất Excel báo cáo sản lượng theo kỳ (tự tạo .xlsx, không dùng thư viện ngoài)
   assets/logo.png
   vendor/qrcode.js      qrcode-generator 1.4.4 (MIT), lưu cục bộ để in được cả khi CDN lỗi
 functions/api/sheet/[name].js   Cloudflare Pages Function: proxy + cache Google Sheet
@@ -36,6 +37,11 @@ Menu tab (theo quyền): **Báo cáo sản lượng** · **Phiếu sản xuất*
 - **Hàng tồn trên chuyền** (thẻ tổ, tổng xưởng, khung riêng trong trang tổ) tính đến hết ngày cuối kỳ:
   tồn tại tổ = đã giao tới (công đoạn trước đã báo xong) − đã giao đi; tách *chờ làm* / *đang làm dở* / *chờ ráp*,
   theo công đoạn chờ vào và theo LSX → chi tiết; tuổi tồn theo FIFO, cảnh báo khi ≥ 3 ngày. m³ tồn cộng được giữa các tổ.
+- **Xuất Excel** (nút trên thanh chọn kỳ) – file .xlsx cho kế toán theo kỳ đang chọn, gồm 4 sheet:
+  *Tổng quan* (sản lượng theo tổ, theo ngày, tổ × công đoạn, tồn cuối kỳ, cách tính) · *Chi tiết LSX* (mỗi công đoạn
+  của mỗi chi tiết/cụm/SP có ghi nhận, cột "Tính SL tổ", lũy kế, còn lại, % hoàn thành) · *Nhật ký* (từng dòng Pallet Log,
+  kể cả dòng huỷ / chuyển LSX / dòng lỗi) · *Tồn cuối kỳ* (hàng dở dang từng món). Có cả m³ tinh và m³ phôi; dòng tổng dùng
+  SUBTOTAL nên tự tính theo bộ lọc. Số liệu khớp màn hình báo cáo.
 - Kỳ: Ngày / Tuần / Tháng / Tuỳ chỉnh; m³ tinh (BOM `m3_finish`) hoặc m³ phôi (`m3_rough`).
   Link giữ kỳ đang xem: `#/san-luong/Sơ chế?k=week&d=2026-11-12`.
 - Nguồn: tab **Pallet Log**. Công đoạn bị bỏ qua được tính bằng số của công đoạn sau; cụm/SP đã ráp thì
