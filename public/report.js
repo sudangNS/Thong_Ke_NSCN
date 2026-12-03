@@ -297,9 +297,11 @@ function note() {
   </ul></details>`;
 }
 function warnBad() {
-  if (!P.bad.length) return '';
+  const wait = P.held.filter((b) => b.why !== 'Đã xoá').length;
+  const heldNote = wait ? `<p class="rp-warn">⏳ ${fmt(wait)} dòng Pallet Log đang chờ tổ trưởng xác nhận – chưa tính vào báo cáo.</p>` : '';
+  if (!P.bad.length) return heldNote;
   const list = P.bad.slice(0, 20).map((b) => `<li>Dòng ${b.row}: ${esc(b.id || '(trống)')} – ${esc(b.why)}</li>`).join('');
-  return `<details class="rp-warn"><summary>⚠ ${fmt(P.bad.length)} dòng Pallet Log không tính được vào báo cáo</summary><ul>${list}</ul></details>`;
+  return `${heldNote}<details class="rp-warn"><summary>⚠ ${fmt(P.bad.length)} dòng Pallet Log không tính được vào báo cáo</summary><ul>${list}</ul></details>`;
 }
 
 /* ---------- Chi tiết 1 tổ ---------- */

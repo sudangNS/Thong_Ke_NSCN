@@ -285,6 +285,10 @@ function collectExport() {
     if (!b.day || b.day < f || b.day > t) continue;
     journal.push({ l: b.l, st: S.steps.get(b.id) || null, day: b.day, qty: b.qty, ng: b.ng, t: parseStamp(b.l.created_at), i: b.row - 2, kind: `Lỗi – không tính: ${b.why}`, counted: false, cq: 0, bad: true });
   }
+  for (const b of P.held) { // dòng chưa được tổ trưởng xác nhận / đã xoá (App_ThongKeNS)
+    if (!b.day || b.day < f || b.day > t) continue;
+    journal.push({ l: b.l, st: b.st, day: b.day, qty: b.qty, ng: b.ng, t: parseStamp(b.l.created_at), i: b.row - 2, kind: `${b.why} – không tính`, counted: false, cq: 0, bad: true });
+  }
   journal.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i);
 
   const wday = wipDay();

@@ -44,12 +44,20 @@ Menu tab (theo quyền): **Báo cáo sản lượng** · **Phiếu sản xuất*
   SUBTOTAL nên tự tính theo bộ lọc. Số liệu khớp màn hình báo cáo.
 - Kỳ: Ngày / Tuần / Tháng / Tuỳ chỉnh; m³ tinh (BOM `m3_finish`) hoặc m³ phôi (`m3_rough`).
   Link giữ kỳ đang xem: `#/san-luong/Sơ chế?k=week&d=2026-11-12`.
-- Nguồn: tab **Pallet Log**. Công đoạn bị bỏ qua được tính bằng số của công đoạn sau; cụm/SP đã ráp thì
+- Nguồn: tab **Pallet Log**, chỉ tính dòng hợp lệ: *Đã xác nhận*, *Đã duyệt* hoặc trạng thái trống (dữ liệu cũ).
+  Dòng *Chờ xác nhận* (tổ trưởng chưa xác nhận ở app Thống kê NS) và *Đã xoá* không tính – báo cáo có ghi chú số dòng đang chờ,
+  file Excel liệt kê trong sheet *Nhật ký* với nhãn "không tính". Công đoạn bị bỏ qua được tính bằng số của công đoạn sau; cụm/SP đã ráp thì
   chi tiết bên trong tính đã xong (xem [public/production.js](public/production.js)).
 - **SL đồng bộ** trên mỗi dòng SP (tab Phiếu & báo cáo): 1 số = chi tiết ít nhất, tức
   min(số chi tiết đã xong công đoạn cuối ÷ SL chi tiết/SP); di chuột để xem chi tiết đang thiếu nhất.
 - **Trung bình / ngày** (kỳ tuần, tháng, tuỳ chỉnh) = tổng sản lượng ÷ số ngày **có số liệu** trong kỳ
   (kỳ 10–20 chỉ có 5 ngày ghi nhận → chia 5).
+
+### Nhà máy NS1 / NS2
+
+Ô **Nhà máy** trên thanh đầu trang (nhớ theo máy; link `?ns=NS2`). Cùng quy ước với App_ThongKeNS: LSX thuộc nhà máy theo `MO.nha_may`
+(trống / LSX không có trong tab MO = NS1), `To.nha_may` trống = NS1, `Works List.nha_may` trống = dùng chung. Không dùng cột `MO.factory` cũ (đang ghi sai).
+Phân quyền (`PERMS`) hiện **chưa** tách theo nhà máy.
 
 ### Phân quyền
 
@@ -69,7 +77,8 @@ Quyền: `report`, `phieu`, `audit`. Ẩn tab chỉ là giao diện – API ghi 
 - **Chọn phiếu** ở mọi cấp (bấm 1 công đoạn = chọn cả phiếu tổ chứa nó): công đoạn, chi tiết, cụm, dòng SP, LSX, hoặc toàn bộ kết quả đang lọc.
   Ví dụ: lọc “Nhóm công đoạn = Sơ chế” + LSX → “Chọn tất cả” → in trọn bộ phiếu cho tổ Sơ chế.
 - **Xem & in**: A5 ngang (1 phiếu/tờ) hoặc A4 dọc (2 phiếu/tờ, có đường cắt); sắp xếp theo chi tiết
-  hoặc theo tổ (để chia cho từng tổ); nhập “Số pallet/phiếu” để in n bản đánh số Pallet 1/n … n/n.
+  hoặc theo tổ (để chia cho từng tổ). **Số bản in riêng cho từng phiếu** (bảng *Số bản* trong màn xem trước, 0 = bỏ qua, tối đa 50;
+  phiếu chưa đặt riêng lấy theo ô số bản mặc định; link `pallet=n` = số bản mặc định). Ô **Pallet số** luôn để trống cho thống kê ghi tay (in lại lần 3, 4… không bị sai số).
 - **Link chia sẻ**: `?q=…&mo=LSX-02-1626&group=Sơ chế&stage=Cắt thô&phieu=ID1,ID2&paper=a4&pallet=3`.
 
 ### Ánh xạ trường trên phiếu

@@ -17,7 +17,7 @@ const TRANSFER_PREFIX = 'CHUYỂN ';
 const TEAM_LABEL = { 'Đóng gói': 'Bao bì' };
 const teamName = (g) => TEAM_LABEL[g] || g;
 
-const P = { daily: new Map(), nLogs: 0, bad: [], minDay: '', maxDay: '', stageRank: new Map(), version: 0 };
+const P = { daily: new Map(), nLogs: 0, bad: [], held: [], minDay: '', maxDay: '', stageRank: new Map(), version: 0 };
 
 /* ---------- Ngày ---------- */
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -107,17 +107,28 @@ function recompute(p, floor, out, force) {
   }
 }
 
+/** Trạng thái xác nhận của dòng Pallet Log: '' = tính sản lượng; còn lại = lý do chưa tính. */
+function logStatus(status) {
+  const s = norm(status).trim();
+  if (!s || s === 'da xac nhan' || s === 'da duyet') return '';
+  if (s === 'da xoa') return 'Đã xoá';
+  return 'Chờ tổ trưởng xác nhận';
+}
+
 function runProduction(d) {
   linkParts();
   const parts = S.mos.flatMap((m) => m.details.flatMap((x) => x.parts));
   for (const p of parts) { p.R = p.steps.map(() => 0); p.E = p.steps.map(() => 0); p.floor = 0; }
 
-  const logs = [], bad = [];
+  const logs = [], bad = [], held = [];
   (d.pallet_log || []).forEach((l, i) => {
     const id = String(l.mo_route_id || '').trim().toUpperCase();
     const st = S.steps.get(id);
     const day = parseDay(l.work_date) || parseDay(l.created_at);
     const qty = num(l.qty), ng = num(l.qty_ng); // qty = hàng đạt, qty_ng = hàng hỏng (cột mới, có thể chưa có)
+    // App_ThongKeNS: dòng chỉ hợp lệ khi tổ trưởng đã xác nhận (status trống = dòng cũ, vẫn tính)
+    const vs = logStatus(l.status);
+    if (vs) { held.push({ row: i + 2, id, st: st || null, day, qty, ng, l, why: vs }); return; }
     if (!st || !day || (!qty && !ng)) { bad.push({ row: i + 2, id, day, qty, ng, l, why: !st ? 'Mã phiếu không có trong MO Routing' : !day ? 'Thiếu/sai ngày' : 'Số lượng đạt và NG đều = 0' }); return; }
     // Dòng CHUYỂN LSX (App_ThongKeNS ghi cặp −/+ giữa 2 LSX): vẫn cập nhật số đã làm, nhưng không tính sản lượng ngày
     const transfer = String(l.note || '').trim().startsWith(TRANSFER_PREFIX);
@@ -158,7 +169,7 @@ function runProduction(d) {
     if (!a) tl.set(id, (a = []));
     a.push([d, v.e]);
   }
-  Object.assign(P, { daily, tl, wipCache: new Map(), nLogs: logs.length, logs, bad, minDay: days[0] || '', maxDay: days[days.length - 1] || '', version: P.version + 1 });
+  Object.assign(P, { daily, tl, wipCache: new Map(), nLogs: logs.length, logs, bad, held, minDay: days[0] || '', maxDay: days[days.length - 1] || '', version: P.version + 1 });
 }
 
 /* ---------- Hàng tồn trên chuyền (WIP) ----------

@@ -411,6 +411,18 @@ body.previewing { overflow: hidden; }
 .pv-toolbar select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
 .pv-toolbar input { width: 56px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; }
 .print-pages { padding: 20px 0 40px; display: grid; justify-content: center; gap: 18px; }
+/* Bảng số bản in từng phiếu (chỉ trên màn hình) */
+.pv-copies { max-width: 1000px; margin: 16px auto 0; background: var(--surface); color: var(--text); border-radius: 8px; box-shadow: var(--sh-2); font-size: 13px; }
+.pv-copies summary { cursor: pointer; padding: 10px 14px; }
+.pvc-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px 8px; }
+.pvc-wrap { max-height: 45vh; overflow: auto; border-top: 1px solid var(--line); }
+.pvc { width: 100%; border-collapse: collapse; }
+.pvc th, .pvc td { padding: 5px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.pvc thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.pvc td:first-child, .pvc th:first-child { width: 32px; color: var(--muted); }
+.pvc input { width: 64px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; background: var(--surface); color: var(--text); }
+.pvc tr.own td { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.pvc tr.own input { border-color: var(--amber); font-weight: 700; }
 
 /* ================= Trang in & phiếu (đơn vị mm) ================= */
 .page { background: #fff; color: #000; box-shadow: 0 2px 12px rgba(0, 0, 0, .35); overflow: hidden; }
@@ -473,7 +485,7 @@ body.previewing { overflow: hidden; }
   body.previewing { overflow: visible; }
   #app { display: none !important; }
   .preview { position: static; overflow: visible; background: #fff; }
-  .pv-toolbar { display: none !important; }
+  .pv-toolbar, .pv-copies { display: none !important; }
   .print-pages { display: block; padding: 0; }
   .page { box-shadow: none; margin: 0; break-after: page; page-break-after: always; }
   .page:last-child { break-after: auto; page-break-after: auto; }
@@ -494,3 +506,6 @@ body.previewing { overflow: hidden; }
   .sync-bar { padding-left: 12px; }
   .kpi-v { font-size: 22px; }
 }
+
+.factory-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.factory-pick select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font-weight: 700; }

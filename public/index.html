@@ -37,6 +37,8 @@
           <p>Xưởng 1 · báo cáo sản lượng · phiếu sản xuất · <a class="powered" href="https://dangquocsu.id.vn" target="_blank" rel="noopener">Powered by Đặng Quốc Sự</a></p>
         </div>
         <div class="sync">
+          <label class="factory-pick" title="Nhà máy: dữ liệu LSX, phiếu, báo cáo theo nhà máy đã chọn">Nhà máy
+            <select id="factory" aria-label="Nhà máy"></select></label>
           <span id="me" class="me"></span>
           <span id="sync-status" class="sync-status">Đang tải dữ liệu…</span>
           <button id="btn-refresh" class="btn btn-light" type="button" title="Đọc lại dữ liệu mới nhất từ Google Sheet">⟳ Làm mới</button>
@@ -142,13 +144,14 @@
           <option value="stage">Theo tổ (chia cho từng tổ)</option>
         </select>
       </label>
-      <label title="Số pallet của mỗi phiếu tổ: in n bản, tự đánh số Pallet 1/n … n/n">Số pallet/phiếu
-        <input id="pv-copies" type="number" min="1" max="20" value="1">
+      <label title="Số bản in mặc định cho mọi phiếu; chỉnh riêng từng phiếu ở bảng bên dưới. Ô Pallet số để trống, thống kê ghi tay.">Số bản/phiếu (mặc định)
+        <input id="pv-copies" type="number" min="1" max="50" value="1">
       </label>
       <span class="spacer"></span>
       <button id="pv-close" class="btn btn-ghost" type="button">Đóng</button>
       <button id="pv-print" class="btn btn-primary" type="button">🖨 In</button>
     </div>
+    <div id="pv-copies-panel" class="pv-copies"></div>
     <div id="print-pages" class="print-pages"></div>
   </div>
 

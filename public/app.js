@@ -22,7 +22,7 @@ const KIND_LABEL = { SP: 'Thành phẩm', CUM: 'Cụm', 'CT thuộc cụm': 'CT 
 const S = {
   mos: [], steps: new Map(), loadedAt: 0, fetchedAt: 0, cacheInfo: '', mode: '',
   selected: new Set(), expand: new Map(), filterSig: '',
-  view: [], scopes: new Map(), loading: false, previewIds: null, partByRef: new Map(), segByCode: new Map(), workTeam: new Map(), teams: new Map(),
+  view: [], scopes: new Map(), loading: false, previewIds: null, copies: new Map(), pvSegs: [], factory: 'NS1', partByRef: new Map(), segByCode: new Map(), workTeam: new Map(), teams: new Map(),
 };
 
 const $ = (s) => document.querySelector(s);
@@ -96,8 +96,9 @@ async function load(force = false) {
   try {
     const names = Object.keys(GIDS);
     const res = await Promise.all(names.map((n) => fetchSheet(n, force)));
-    const data = {};
-    names.forEach((n, i) => { data[n] = parseCSV(res[i].text); });
+    const raw = {};
+    names.forEach((n, i) => { raw[n] = parseCSV(res[i].text); });
+    const data = scopeFactory(raw, S.factory); // chỉ dữ liệu nhà máy đang chọn
     build(data);
     runProduction(data);
     recount();
@@ -138,6 +139,49 @@ function updateSync() {
   const age = ageMin < 1 ? 'vừa xong' : `${ageMin} phút trước`;
   const src = S.mode === 'direct' ? ' · đọc trực tiếp Google (chế độ dev)' : '';
   setSync(`Dữ liệu Sheet lúc ${t} (${age})${src}${S.warning ? ' · ⚠ ' + S.warning : ''}`, S.warning ? 'warn' : '');
+}
+
+/* ---------- Nhà máy NS1 / NS2 (chung 1 Sheet, cột nha_may – cùng quy ước với App_ThongKeNS) ----------
+ * LSX thuộc nhà máy theo MO.nha_may (trống hoặc LSX không có trong tab MO = NS1, dữ liệu có sẵn).
+ * Không dùng cột MO.factory cũ (đang ghi sai). To.nha_may trống = NS1; Works List.nha_may trống = dùng chung.
+ * Pallet Log theo LSX của công đoạn. */
+const FACTORIES = ['NS1', 'NS2'];
+const DEFAULT_FACTORY = 'NS1';
+const facParts = (v) => String(v ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean);
+function inFactory(v, f, blankAll = false) {
+  const p = facParts(v);
+  if (!p.length) return blankAll || f === DEFAULT_FACTORY;
+  return p.includes(f) || p.includes('ALL') || p.includes('*');
+}
+function scopeFactory(d, f) {
+  const mo = new Map((d.mo || []).map((m) => [m.mo_id, m]));
+  const moIn = (id) => { const m = mo.get(id); return m ? inFactory(m.nha_may, f) : f === DEFAULT_FACTORY; };
+  const routing = (d.mo_routing || []).filter((r) => moIn(r.mo_id));
+  const routeSet = new Set(routing.map((r) => String(r.mo_route_id || '').trim().toUpperCase()));
+  return {
+    ...d,
+    mo: (d.mo || []).filter((m) => moIn(m.mo_id)),
+    mo_detail: (d.mo_detail || []).filter((x) => moIn(x.mo_id)),
+    mo_routing: routing,
+    pallet_log: (d.pallet_log || []).filter((l) => routeSet.has(String(l.mo_route_id || '').trim().toUpperCase())),
+    to: (d.to || []).filter((t) => inFactory(t.nha_may, f)),
+    works_list: (d.works_list || []).filter((w) => inFactory(w.nha_may, f, true)),
+  };
+}
+function initFactory() {
+  const u = new URLSearchParams(location.search).get('ns');
+  let f = (u || '').toUpperCase();
+  if (!FACTORIES.includes(f)) { try { f = localStorage.getItem('nscn.factory') || ''; } catch { f = ''; } }
+  S.factory = FACTORIES.includes(f) ? f : DEFAULT_FACTORY;
+  const sel = $('#factory');
+  sel.innerHTML = FACTORIES.map((x) => `<option value="${x}">${x}</option>`).join('');
+  sel.value = S.factory;
+  sel.addEventListener('change', () => {
+    S.factory = sel.value;
+    try { localStorage.setItem('nscn.factory', S.factory); } catch { /* ignore */ }
+    S.selected.clear();
+    load(false);
+  });
 }
 
 /* ---------- Dựng cây LSX → Dòng SP → Cụm → Chi tiết → Công đoạn ---------- */
@@ -625,7 +669,7 @@ function segFlow(g) {
   return `Nhận từ: ${from} · Giao tới: <b>${to}</b>`;
 }
 
-function phieuHTML({ g, k, n }) {
+function phieuHTML({ g }) {
   const p = g.part, d = p.det, mo = d.mo;
   const team = g.teamName || g.group; // tên tổ theo sheet To (VD "Tổ Dầu màu")
   const lsx = `${mo.no}${d.stt ? ' – Dòng ' + d.stt : ''}`;
@@ -651,7 +695,7 @@ function phieuHTML({ g, k, n }) {
         <tr><th>Sản phẩm:</th><td class="${d.name.length > 34 ? 'sm' : ''}" title="${esc(d.code)}">${esc(d.name)}</td><th>NVL:</th><td class="${(p.material || d.wood).length > 16 ? 'sm' : ''}">${esc(p.material || d.wood)}</td></tr>
         <tr><th>Cụm:</th><td>${esc(cum)}</td><th>SL/Pcs:</th><td>${fmt(p.qtyPer)}</td></tr>
         <tr><th>Tên chi tiết:</th><td class="big">${esc(p.name)}${p.code ? ` <small>${esc(p.code)}</small>` : ''}</td><th>SL Tổng:</th><td class="big">${fmt(qtyReq)}</td></tr>
-        <tr><th>Mã lô gỗ:</th><td class="fill"></td><th>Pallet số:</th><td class="${n > 1 ? 'big' : 'fill'}">${n > 1 ? `${k} / ${n}` : ''}</td></tr>
+        <tr><th>Mã lô gỗ:</th><td class="fill"></td><th>Pallet số:</th><td class="fill"></td></tr>
         <tr><th>Mã lô dầu:</th><td class="fill"></td><th>Hạn giao:</th><td>${d.due ? fmtDate(d.due) : ''}</td></tr>
       </table>
       <div class="ph-qr">${qrSvg(g.code)}<div class="ph-id">${esc(g.code)}</div></div>
@@ -672,12 +716,50 @@ function sortSegs(segs, mode) {
   return segs;
 }
 
+// Số bản in: mặc định cho mọi phiếu (ô trên thanh công cụ) + số riêng từng phiếu (bảng "Số bản in từng phiếu").
+// Ô "Pallet số" luôn để trống để thống kê ghi tay (phiếu có thể in bổ sung lần 3, 4… nên không tự đánh 1/n).
+const MAX_COPIES = 50;
+const clampCopies = (v, min = 1) => Math.max(min, Math.min(MAX_COPIES, parseInt(v, 10) || 0));
+const defCopies = () => clampCopies($('#pv-copies').value);
+const copiesOf = (g) => (S.copies.has(g.code) ? S.copies.get(g.code) : defCopies());
+const customCount = () => S.pvSegs.filter((g) => S.copies.has(g.code)).length;
+const copiesSummary = () => {
+  const custom = customCount();
+  return `· ${fmt(S.pvSegs.length)} phiếu · mặc định ${defCopies()} bản/phiếu${custom ? ` · ${fmt(custom)} phiếu đặt riêng` : ''}`;
+};
+
 function renderPreview() {
+  S.pvSegs = sortSegs(segsOf(S.previewIds), $('#pv-sort').value);
+  renderCopies();
+  renderPages();
+}
+
+// Bảng số bản từng phiếu (chỉ hiện trên màn hình, không in)
+function renderCopies() {
+  const segs = S.pvSegs;
+  const custom = customCount();
+  $('#pv-copies-panel').innerHTML = `<details ${segs.length <= 30 || custom ? 'open' : ''}>
+    <summary><b>Số bản in từng phiếu</b> <span class="muted" id="pvc-sum">${copiesSummary()}</span></summary>
+    <div class="pvc-tools"><span class="muted">Nhập số bản cho từng phiếu (0 = không in phiếu đó). Ô “Pallet số” trên phiếu để trống – thống kê ghi tay.</span>
+      <button type="button" class="btn btn-ghost" id="pvc-reset" ${custom ? '' : 'disabled'}>Đặt lại tất cả theo mặc định</button></div>
+    <div class="pvc-wrap"><table class="pvc">
+      <thead><tr><th>#</th><th>Chi tiết / cụm / SP</th><th>Tổ</th><th>LSX · SP</th><th>Số bản</th></tr></thead>
+      <tbody>${segs.map((g, i) => {
+        const p = g.part, d = p.det;
+        return `<tr class="${S.copies.has(g.code) ? 'own' : ''}"><td>${i + 1}</td>
+          <td><b>${esc(p.name)}</b>${p.code ? ` <small class="muted">${esc(p.code)}</small>` : ''}</td>
+          <td>${esc(g.teamName || g.group)}</td>
+          <td class="muted">${esc(d.mo.no)}${d.stt ? ` – D${esc(d.stt)}` : ''} · ${esc(d.name)}</td>
+          <td><input type="number" min="0" max="${MAX_COPIES}" value="${copiesOf(g)}" data-code="${esc(g.code)}" aria-label="Số bản ${esc(p.name)} – ${esc(g.teamName || g.group)}"></td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+  </details>`;
+}
+
+function renderPages() {
   const paper = $('#pv-paper').value, mode = $('#pv-sort').value;
-  const copies = Math.max(1, Math.min(20, parseInt($('#pv-copies').value, 10) || 1));
-  // Mỗi bản in = 1 pallet; in n bản thì đánh số Pallet 1/n … n/n (in 1 bản thì để trống ghi tay)
-  const segs = sortSegs(segsOf(S.previewIds), mode);
-  const st = segs.flatMap((g) => Array.from({ length: copies }, (_, i) => ({ g, k: i + 1, n: copies })));
+  const segs = S.pvSegs;
+  const st = segs.flatMap((g) => Array.from({ length: copiesOf(g) }, () => ({ g })));
   const per = paper === 'a4' ? 2 : 1;
   $('#page-size').textContent = paper === 'a4' ? '@page { size: A4 portrait; margin: 0; }' : '@page { size: A5 landscape; margin: 0; }';
   const pages = [];
@@ -685,7 +767,8 @@ function renderPreview() {
     pages.push(`<div class="page page-${paper}">${st.slice(i, i + per).map(phieuHTML).join('<div class="cut"></div>')}</div>`);
   }
   $('#print-pages').innerHTML = pages.join('');
-  $('#pv-title').textContent = `${fmt(segs.length)} phiếu tổ${copies > 1 ? ` × ${copies} bản` : ''} · ${fmt(pages.length)} tờ ${paper === 'a4' ? 'A4' : 'A5'}`;
+  $('#pv-title').textContent = `${fmt(segs.length)} phiếu tổ · ${fmt(st.length)} bản · ${fmt(pages.length)} tờ ${paper === 'a4' ? 'A4' : 'A5'}`;
+  $('#pv-print').disabled = !st.length;
   try { localStorage.setItem('nscn.paper', paper); localStorage.setItem('nscn.sort', mode); } catch { /* ignore */ }
 }
 
@@ -694,6 +777,7 @@ function openPreview(ids) {
   const nSeg = segsOf(ids).length;
   if (nSeg > 500 && !confirm(`Xem trước ${fmt(nSeg)} phiếu có thể chậm. Tiếp tục?`)) return;
   S.previewIds = ids;
+  S.copies = new Map(); // mỗi lần mở xem trước: mọi phiếu theo số bản mặc định
   renderPreview();
   $('#preview').hidden = false;
   document.body.classList.add('previewing');
@@ -808,6 +892,7 @@ async function init() {
     fillStageOptions();
     update();
   });
+  initFactory();
   $('#btn-refresh').addEventListener('click', () => load(true));
   $('#btn-expand').addEventListener('click', () => {
     S.view.forEach((vm) => { S.expand.set(`m:${vm.mo.id}`, true); vm.details.forEach((vd) => S.expand.set(`d:${vd.det.id}`, true)); });
@@ -834,9 +919,32 @@ async function init() {
 
   $('#pv-close').addEventListener('click', closePreview);
   $('#pv-print').addEventListener('click', doPrint);
-  $('#pv-paper').addEventListener('change', renderPreview);
+  $('#pv-paper').addEventListener('change', renderPages);
   $('#pv-sort').addEventListener('change', renderPreview);
-  $('#pv-copies').addEventListener('change', renderPreview);
+  $('#pv-copies').addEventListener('change', () => {
+    $('#pv-copies').value = defCopies();
+    // Phiếu đặt riêng trùng với mặc định mới → bỏ đặt riêng
+    for (const [k, n] of S.copies) if (n === defCopies()) S.copies.delete(k);
+    renderCopies();
+    renderPages();
+  });
+  $('#pv-copies-panel').addEventListener('change', (e) => {
+    const inp = e.target.closest('input[data-code]');
+    if (!inp) return;
+    const n = clampCopies(inp.value, 0);
+    inp.value = n;
+    if (n === defCopies()) S.copies.delete(inp.dataset.code); else S.copies.set(inp.dataset.code, n);
+    inp.closest('tr').classList.toggle('own', S.copies.has(inp.dataset.code));
+    $('#pvc-sum').textContent = copiesSummary();
+    $('#pvc-reset').disabled = !customCount();
+    renderPages();
+  });
+  $('#pv-copies-panel').addEventListener('click', (e) => {
+    if (!e.target.closest('#pvc-reset')) return;
+    S.copies.clear();
+    renderCopies();
+    renderPages();
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.previewIds) closePreview(); });
 
   // Tự làm mới: chỉ khi tab đang mở, không đang xem trước/in
