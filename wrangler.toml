@@ -4,6 +4,8 @@ compatibility_date = "2025-09-01"
 
 [vars]
 SHEET_ID = "1VVW7Zrdw-KmO2HLIh1nchKE8DRGWDtd2hCrS-e_aKUU"
+# Service account đọc Sheet (bắt buộc khi Sheet không chia sẻ công khai) – đặt là SECRET, KHÔNG ghi vào file này:
+#   npx wrangler pages secret put GOOGLE_SERVICE_ACCOUNT_JSON
 # Ghi đè TTL (giây) nếu cần, ví dụ:
 # TTL_MO_ROUTING = "300"
 

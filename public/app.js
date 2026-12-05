@@ -1,7 +1,7 @@
 /* Thống kê NSCN – xem LSX đang chạy & in phiếu pallet */
 'use strict';
 
-const SHEET_ID = '1VVW7Zrdw-KmO2HLIh1nchKE8DRGWDtd2hCrS-e_aKUU';
+// Các tab đọc qua /api/sheet/:name (Function đọc Google Sheet bằng service account – Sheet không chia sẻ công khai)
 const GIDS = {
   mo_routing: '1233752704',
   mo: '512575770',
@@ -80,13 +80,12 @@ async function fetchSheet(name, force) {
       };
     }
     if (ct.includes('json')) throw Object.assign(new Error((await r.json()).error || `HTTP ${r.status}`), { fatal: true });
+    throw new Error(`Không đọc được bảng ${name} (HTTP ${r.status})`);
   } catch (e) {
     if (e.fatal) throw e;
+    // Sheet không còn chia sẻ công khai → trình duyệt không đọc thẳng được nữa, bắt buộc qua Function
+    throw new Error(`Không đọc được bảng ${name}: ${e.message}. Chạy trên máy dùng "npx wrangler pages dev" (cần file .dev.vars có GOOGLE_SERVICE_ACCOUNT_JSON).`);
   }
-  // Không có proxy (chạy local) → đọc thẳng Google Sheet
-  const r = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GIDS[name]}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error(`Không đọc được bảng ${name} (HTTP ${r.status})`);
-  return { text: await r.text(), fetchedAt: Date.now(), cache: 'DIRECT', warning: '' };
 }
 
 async function load(force = false) {

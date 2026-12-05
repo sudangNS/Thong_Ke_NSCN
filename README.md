@@ -102,16 +102,20 @@ Quyền: `report`, `phieu`, `audit`. Ẩn tab chỉ là giao diện – API ghi 
 
 ## Chạy thử trên máy
 
-Mở thư mục `public/` bằng một web server tĩnh bất kỳ (VD: extension Live Server của VS Code).
-Khi không có Function, trình duyệt sẽ tự đọc thẳng Google Sheet (thanh trạng thái báo “chế độ dev”).
-
-Chạy đầy đủ cả Function: `npx wrangler pages dev` (cần Node.js).
+Google Sheet không còn chia sẻ công khai nên trình duyệt không đọc thẳng được – phải chạy kèm Function:
+tạo file `.dev.vars` (đã có trong .gitignore) chứa `GOOGLE_SERVICE_ACCOUNT_JSON='{…nội dung file khoá…}'`
+rồi chạy `npx wrangler pages dev` (cần Node.js).
 
 ## Triển khai lên Cloudflare Pages
 
 1. Đẩy repo lên GitHub → Cloudflare Dashboard → Workers & Pages → Create → Pages → kết nối repo.
 2. Build command: *(để trống)* · Build output directory: `public`.
-3. Biến môi trường (tuỳ chọn): `SHEET_ID`, `TTL_MO_ROUTING`…
+3. Biến môi trường:
+   - **Bắt buộc** `GOOGLE_SERVICE_ACCOUNT_JSON` (kiểu *Secret*): nội dung file JSON khoá service account –
+     dùng chung service account với App_ThongKeNS. Email service account phải có trong danh sách chia sẻ của Sheet
+     (quyền Người xem là đủ). Function đọc Sheet bằng tài khoản này ([lib/google.js](lib/google.js)), nên Sheet
+     **không cần** chế độ “Bất kỳ ai có đường liên kết”. Chưa đặt biến → Function đọc link công khai như cũ.
+   - Tuỳ chọn: `SHEET_ID`, `TTL_MO_ROUTING`…
 4. Khuyến nghị: bật Cloudflare Access để chỉ email công ty truy cập được.
 
 Hoặc dùng CLI: `npx wrangler pages deploy`.

@@ -5,11 +5,14 @@
  *   1. Bộ nhớ isolate (mất khi isolate bị thu hồi)
  *   2. Workers KV (nếu có binding SHEET_CACHE) – dùng chung toàn cầu
  *      hoặc Cache API (mặc định) – dùng chung trong 1 data center
- *   3. Google Sheets (chỉ gọi khi cache hết hạn)
+ *   3. Google Sheets (chỉ gọi khi cache hết hạn) – đọc bằng Service Account (GOOGLE_SERVICE_ACCOUNT_JSON),
+ *      Sheet KHÔNG cần chia sẻ "Bất kỳ ai có đường liên kết".
  *
  * Worker KHÔNG parse CSV (chỉ chuyển tiếp chuỗi) để giữ CPU < 10 ms (gói Free).
  * Cơ chế: TTL + stale-while-revalidate + làm mới thủ công có giới hạn tần suất.
  */
+
+import { readCsv } from '../../../lib/google.js';
 
 const DEFAULT_SHEET_ID = '1VVW7Zrdw-KmO2HLIh1nchKE8DRGWDtd2hCrS-e_aKUU';
 
@@ -68,13 +71,8 @@ export async function onRequestGet(ctx) {
 function refresh(env, name, def, sheetId, cacheKey) {
   if (inflight.has(name)) return inflight.get(name);
   const p = (async () => {
-    const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${def.gid}`;
-    const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'thong-ke-nscn/1.0' } });
-    if (res.status === 429) throw new Error('Google Sheets đang giới hạn tần suất (429)');
-    if (!res.ok) throw new Error(`Google Sheets trả về HTTP ${res.status}`);
-    const type = res.headers.get('content-type') || '';
-    if (!type.includes('csv')) throw new Error('Không đọc được CSV – kiểm tra quyền chia sẻ của Google Sheet');
-    const body = await res.arrayBuffer(); // giữ nguyên byte – không decode UTF-8 để tiết kiệm CPU
+    // Đọc bằng service account (Sheet không cần chia sẻ công khai) – xem lib/google.js
+    const { body } = await readCsv(env, sheetId, def.gid); // giữ nguyên byte – không decode UTF-8 để tiết kiệm CPU
     const entry = { body, fetchedAt: Date.now(), sheetId };
     mem.set(name, entry);
     await writeStore(env, cacheKey, name, entry);

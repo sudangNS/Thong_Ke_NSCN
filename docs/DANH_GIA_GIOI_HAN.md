@@ -24,7 +24,7 @@
 |---|---|---|
 | Dung lượng file | 10 triệu ô / file (cộng dồn mọi tab) | MO Routing 29 cột → ~150 nghìn ô hiện nay. Thoải mái, nhưng nên **lưu trữ (archive) LSX đã xong** sang file khác mỗi quý. |
 | Endpoint `export?format=csv` (đang dùng) | Không công bố quota; gọi dồn dập sẽ bị **HTTP 429**. Mỗi lần gọi Google phải dựng lại cả tab (1–3 s, lâu hơn nếu có nhiều công thức). | Không được để mỗi người dùng gọi thẳng Google → bắt buộc có cache trung gian. |
-| Yêu cầu quyền | Sheet phải ở chế độ “Bất kỳ ai có đường liên kết đều xem được”. | **Rủi ro bảo mật**: ai có link đều đọc được dữ liệu sản xuất. |
+| Yêu cầu quyền | **Đã xử lý (12/2026):** Function đọc bằng service account (token gửi kèm khi xuất CSV, dự phòng Sheets API `values.get`). Sheet chỉ cần chia sẻ cho email service account. | Có thể tắt chế độ “Bất kỳ ai có đường liên kết” – không còn rủi ro lộ dữ liệu qua link. |
 | Sheets API v4 (phương án nâng cấp) | 300 request đọc/phút/project, 60/phút/người dùng; không giới hạn theo ngày; nên giữ mỗi response ≤ ~2 MB. | Cho phép sheet ở chế độ riêng tư (service account), đọc 5 tab trong 1 lần `batchGet`. |
 | Apps Script Web App | 20.000 UrlFetch/ngày, 6 phút/lần chạy, ~30 lượt chạy đồng thời | Không chọn làm đường đọc chính – chậm và dễ chạm trần khi nhiều người dùng. |
 
@@ -58,6 +58,6 @@ Trình duyệt ──(5 phút/lần, chỉ khi tab đang mở)──► /api/she
 ## 5. Khuyến nghị theo lộ trình
 
 1. **Ngay khi đưa vào dùng**: bật **Cloudflare Access** (Zero Trust, miễn phí ≤ 50 người) cho tên miền web, chỉ cho phép email `@nghiason.com.vn`.
-2. **Bảo mật dữ liệu**: chuyển sheet về chế độ riêng tư và cho Function đọc qua **Sheets API bằng service account** (`values:batchGet` 5 tab trong 1 request, chỉ lấy các cột cần). Khi đó có thể bỏ quyền chia sẻ công khai.
+2. ~~**Bảo mật dữ liệu**~~ – **đã làm (12/2026)**: Function đọc Sheet bằng service account (`lib/google.js`, biến `GOOGLE_SERVICE_ACCOUNT_JSON`). Có thể tắt chia sẻ công khai sau khi đã đặt biến và kiểm tra web chạy được.
 3. **Khi MO Routing > ~30 nghìn dòng**: chuyển LSX đã xong sang file lưu trữ; hoặc thêm Cron Trigger (Cloudflare) tạo sẵn bản JSON đã rút gọn mỗi 5 phút trong giờ làm việc.
 4. **Khi bắt đầu ghi nhận sản lượng (WIP Log)** và cần cập nhật gần như tức thời: dùng Apps Script `onChange` ghi một “số phiên bản” để trình duyệt chỉ hỏi số này (rất nhẹ), và chỉ tải lại toàn bộ khi số phiên bản thay đổi.
