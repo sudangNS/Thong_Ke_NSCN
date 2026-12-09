@@ -1,5 +1,11 @@
 # Thống kê NSCN – Nghĩa Sơn Chi Nhánh
 
+> **ĐÃ ĐÓNG (12/2026)** – giao diện máy tính đã chuyển vào **App_ThongKeNS** (`public/web/`, Vercel):
+> https://thongkenghiason.vercel.app/web/ . Máy tính mở địa chỉ chính tự vào giao diện này, điện thoại vào app quét QR.
+> Dùng chung service account / đăng nhập Google / phân quyền với app → không cần đặt `GOOGLE_SERVICE_ACCOUNT_JSON` ở Cloudflare.
+> Project Cloudflare Pages này chỉ còn chuyển hướng 301 sang địa chỉ mới (`functions/_middleware.js`).
+> Đề xuất trong `docs/Draft/` đã chép sang `App_ThongKeNS/Draft/`. Sửa giao diện máy tính: sửa trong App_ThongKeNS, không sửa ở đây.
+
 Web nội bộ cho bộ phận thống kê: xem lệnh sản xuất (LSX) đang chạy theo cây
 **LSX → dòng sản phẩm → cụm → chi tiết → công đoạn**, tìm kiếm/lọc, và in phiếu pallet
 (mẫu: [docs/mau/phieu-pallet-mau.png](docs/mau/phieu-pallet-mau.png)) có **QR = part_ref + team_id** (VD `…-W004-T-TC`), 1 phiếu cho mỗi tổ chi tiết đi qua.
